@@ -1,0 +1,7 @@
+order_id,line_item_id,order_date,customer_id,is_repeat_customer,product_id,product_title,product_category,variant,quantity,unit_price,discount_amount,line_total,sales_channel,fulfillment_status,returned,return_date,return_reason,refund_amount
+demo-1,line-a,2025-09-29,buyer-a,false,bag,"Day Bag, 12L",Bags,Rust,1,48.00,0.00,48.00,Online Store,fulfilled,true,2025-10-21,Too small,48.00
+demo-2,line-b,2025-10-02,buyer-b,false,flask,Trail Flask,Drinkware,Green,2,18.00,0.00,36.00,Online Store,fulfilled,false,,,
+demo-2,line-c,2025-10-02,buyer-b,false,bag,"Day Bag, 12L",Bags,Rust,1,48.00,5.00,43.00,Online Store,fulfilled,true,2025-10-12,Too small,40.00
+demo-3,line-d,2025-10-20,buyer-a,true,bag,"Day Bag, 12L",Bags,Slate,1,48.00,0.00,48.00,Point of Sale,fulfilled,false,,,
+demo-4,line-e,2025-10-24,buyer-c,false,flask,Trail Flask,Drinkware,Green,1,18.00,0.00,18.00,Online Store,unfulfilled,false,,,
+demo-5,line-f,2025-10-25,buyer-b,true,bag,"Day Bag, 12L",Bags,Slate,2,48.00,0.00,96.00,Online Store,partially_fulfilled,false,,,

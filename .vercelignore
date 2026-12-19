@@ -1,0 +1,11 @@
+.env*
+**/.env*
+data/private/
+**/*.csv
+!data/sample.csv
+!data/apparel-demo.csv
+**/*.xlsx
+**/*.zip
+.next/
+docs/
+tests/

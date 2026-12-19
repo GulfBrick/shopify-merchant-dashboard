@@ -1,0 +1,29 @@
+order_id,line_item_id,order_date,customer_id,is_repeat_customer,product_id,product_title,product_category,variant,quantity,unit_price,discount_amount,line_total,sales_channel,fulfillment_status,returned,return_date,return_reason,refund_amount
+fit01,d01,2025-05-20,guest01,false,rs,Ridge Sweater,Sweaters,Oat,1,68,0,68,Online Store,fulfilled,false,,,
+fit02,d02,2025-06-06,guest02,false,sw,Swell Hoodie,Hoodies,Blue,2,60,0,120,Online Store,fulfilled,false,,,
+fit03,d03,2025-07-25,guest03,false,cp,Cove Rain Jacket,Jackets,Sage,1,110,0,110,Point of Sale,fulfilled,false,,,
+fit04,d04,2025-08-03,guest02,true,sw,Swell Hoodie,Hoodies,Blue,3,60,0,180,Online Store,fulfilled,false,,,
+fit05,d05,2025-08-16,guest04,false,fh,Field Hoodie,Hoodies,Sand,2,55,0,110,Online Store,fulfilled,false,,,
+fit06,d06,2025-08-17,guest05,false,bh,Brook Hoodie,Hoodies,Fog,1,70,0,70,Point of Sale,fulfilled,false,,,
+fit07,d07,2025-08-22,guest06,false,fw,Fjord Winter Jacket,Jackets,Pine,2,160,0,320,Online Store,fulfilled,true,2025-09-04,Too small,320
+fit08,d08,2025-09-02,guest07,false,cp,Cove Rain Jacket,Jackets,Sage,1,110,0,110,Point of Sale,fulfilled,true,2025-09-09,Colour,110
+fit09,d09,2025-09-10,guest08,false,sw,Swell Hoodie,Hoodies,Blue,3,60,0,180,Online Store,fulfilled,false,,,
+fit10,d10,2025-09-12,guest09,false,cw,Cairn Winter Jacket,Jackets,Clay,1,135,0,135,Online Store,fulfilled,true,2025-09-20,Too small,135
+fit11,d11,2025-09-15,guest01,true,rs,Ridge Sweater,Sweaters,Oat,2,68,0,136,Online Store,fulfilled,false,,,
+fit12,d12,2025-09-26,guest10,false,fw,Fjord Winter Jacket,Jackets,Pine,1,160,0,160,Online Store,fulfilled,false,,,
+fit13,d13,2025-09-27,guest11,false,wb,Wayfarer Boots,Boots,Black,2,95,0,190,Online Store,fulfilled,false,,,
+fit14,d14,2025-09-29,guest12,false,fw,Fjord Winter Jacket,Jackets,Pine,2,160,0,320,Online Store,fulfilled,true,2025-10-21,Too small,320
+fit15,d15,2025-10-02,guest02,true,cp,Cove Rain Jacket,Jackets,Sage,1,110,0,110,Online Store,fulfilled,true,2025-10-22,Colour,110
+fit16,d16,2025-10-04,guest13,false,wb,Wayfarer Boots,Boots,Black,1,95,0,95,Point of Sale,fulfilled,true,2025-10-07,Too small,95
+fit17,d17,2025-10-05,guest14,false,sw,Swell Hoodie,Hoodies,Blue,4,60,20,220,Online Store,fulfilled,false,,,
+fit18,d18,2025-10-08,guest15,false,cw,Cairn Winter Jacket,Jackets,Clay,1,135,0,135,Point of Sale,fulfilled,true,2025-10-26,Too wide,135
+fit19,d19,2025-10-10,guest03,true,rs,Ridge Sweater,Sweaters,Oat,2,68,0,136,Online Store,fulfilled,false,,,
+fit20,d20,2025-10-14,guest16,false,wb,Wayfarer Boots,Boots,Black,1,95,0,95,Online Store,fulfilled,false,,,
+fit21,d21,2025-10-15,guest17,false,cw,Cairn Winter Jacket,Jackets,Clay,2,135,10,260,Online Store,fulfilled,false,,,
+fit22,d22,2025-10-18,guest06,true,fh,Field Hoodie,Hoodies,Sand,2,55,0,110,Point of Sale,fulfilled,false,,,
+fit23,d23,2025-10-19,guest18,false,fw,Fjord Winter Jacket,Jackets,Pine,1,160,0,160,Online Store,fulfilled,true,2025-10-27,Too small,160
+fit24,d24,2025-10-20,guest19,false,fw,Fjord Winter Jacket,Jackets,Pine,3,160,0,480,Online Store,fulfilled,false,,,
+fit25,d25,2025-10-22,guest20,false,bh,Brook Hoodie,Hoodies,Fog,2,70,0,140,Online Store,unfulfilled,false,,,
+fit26,d26,2025-10-24,guest14,true,rs,Ridge Sweater,Sweaters,Oat,1,68,0,68,Point of Sale,fulfilled,false,,,
+fit27,d27,2025-10-26,guest02,true,fh,Field Hoodie,Hoodies,Sand,1,55,0,55,Online Store,fulfilled,false,,,
+fit28,d28,2025-10-27,guest21,false,cw,Cairn Winter Jacket,Jackets,Clay,2,135,0,270,Online Store,fulfilled,false,,,
