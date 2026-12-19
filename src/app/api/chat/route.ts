@@ -1,5 +1,5 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { createUIMessageStream, createUIMessageStreamResponse, isStepCount, streamText } from "ai";
+import { APICallError, createUIMessageStream, createUIMessageStreamResponse, isStepCount, streamText } from "ai";
 import { z } from "zod";
 import { instructions, metricTools } from "../../../lib/metric-tools";
 import { consistent, requestedInput, screenQuestion, selectFilters } from "../../../lib/merchant-question";
@@ -56,9 +56,13 @@ export async function POST(request: Request) {
       writer.write({ type: "data-status", data: { stage: "selecting", ...dates }, transient: true });
       const provider = createOpenRouter({ apiKey });
       const tools = metricTools(dates);
-      let providerStatus = 0;
+      let failure = "OpenRouter could not complete the request. Check the server configuration or try again.";
       const result = streamText({
-        model: provider.chat(model, { parallelToolCalls: false }),
+        model: provider.chat(model, {
+          parallelToolCalls: false,
+          // This task needs just one structured call. Other models may require reasoning.
+          ...(model === "nvidia/nemotron-3.5-lightning:free" ? { reasoning: { effort: "none" as const } } : {}),
+        }),
         instructions: instructions(dates),
         prompt: question,
         tools,
@@ -68,14 +72,19 @@ export async function POST(request: Request) {
         abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]),
         // Never forward upstream diagnostics, credentials or free-form model claims.
         onError: ({ error }) => {
-          if (error instanceof Error && "statusCode" in error) providerStatus = Number(error.statusCode);
+          if (!APICallError.isInstance(error) || error.statusCode !== 429) return;
+          failure = "The free model is busy. Please retry shortly.";
+          const reset = Number(error.responseHeaders?.["x-ratelimit-reset"]);
+          const wait = reset - Date.now();
+          if (wait > 60_000 && wait <= 86_400_000) {
+            const when = new Date(reset).toUTCString().slice(5, 22);
+            failure = `This demo has reached its free question limit. Try again after ${when} UTC. You can still explore the dashboard and export a report.`;
+          }
         },
       });
       const calls = await Promise.resolve(result.toolCalls).catch(() => null);
       if (!calls || request.signal.aborted) {
-        return finish(providerStatus === 429
-          ? "The free model is busy. Please retry shortly."
-          : "OpenRouter could not complete the request. Check the server configuration or try again.");
+        return finish(failure);
       }
       const [call] = calls;
       if (calls.length !== 1 || call.dynamic || call.invalid || call.providerExecuted ||
@@ -90,9 +99,12 @@ export async function POST(request: Request) {
       } catch {
         return finish("The order file is missing or invalid. Check the configured CSV.");
       }
-      const input = requestedInput(call.input, question, orders);
+      const input = requestedInput(call.input, question, orders, call.toolName);
       const selection = selectFilters(orders, input, question);
       if (!selection) return finish("I couldn't match that filter. Please use a product, category or channel in this store.");
+      // Stream the exact catalogue spelling used by the metric.
+      if (selection.query.category) input.category = selection.query.category;
+      if (selection.query.salesChannel) input.salesChannel = selection.query.salesChannel;
       const report = buildReport(selection.rows, call.toolName, selection.query);
       const toolCallId = crypto.randomUUID();
       writer.write({ type: "tool-input-available", toolName: call.toolName, toolCallId, input });

@@ -80,7 +80,7 @@ export function selectFilters(rows: OrderLine[], input: ToolInput, question: str
 }
 
 // A request covering "this month" is one total unless the merchant asks for a breakdown.
-export function requestedInput(input: ToolInput, question: string, rows: OrderLine[] = []): ToolInput {
+export function requestedInput(input: ToolInput, question: string, rows: OrderLine[] = [], metric?: MetricName): ToolInput {
   const params = { ...input };
   // A generic product noun can be a category even if some titles omit it.
   // Match the entire phrase so "winter jacket" never expands to all jackets.
@@ -95,6 +95,10 @@ export function requestedInput(input: ToolInput, question: string, rows: OrderLi
   if (!/\b(daily|weekly|monthly|trend|over time|(?:by|per|each|every|a)\s+(day|week|month))\b/i.test(question)) {
     delete params.interval;
   }
+  // A channel or category filter alone still calls for one total or rate.
+  const total = metric === "getNetSales" || metric === "getReturnRate" || metric === "getRepeatCustomerRate";
+  const breakdown = /\b(products?|categor(?:y|ies)|styles?|items?|skus?|each|which|what .+ (?:have|had)|breakdown|split|compare|rank|top|highest|lowest|most|least|best|worst)\b/i;
+  if (total && !breakdown.test(question)) delete params.groupBy;
   // An arbitrary model limit would hide products and change a comparison into a top-N table.
   const ranked = /\b(?:top|first|limit(?:ed)?(?: to)?)[ -]+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b|\b\d+ (?:best|most|highest|leading)\b/i;
   const single = params.limit === 1 && /\b(?:best|most|highest|top|leading)\b/i.test(question)

@@ -251,6 +251,23 @@ test("generic product filters execute and stream as categories, while named styl
   }
 });
 
+test("a channel filter alone requests a single total using the store's channel name", async () => {
+  const previous = process.env;
+  process.env = { ...previous, ORDERS_SOURCE: "apparel", OPENROUTER_MODEL_ID: "nvidia/nemotron-3.5-lightning:free" };
+  try {
+    const dates = { startDate: "2025-09-27", endDate: "2025-10-26" };
+    calls = [{ name: "getNetSales", input: { ...dates, salesChannel: "online store", groupBy: "product" } }];
+    const events = await stream("How much did I sell through the Online Store only in the last 30 days?");
+    assert.equal((await requests[0].json()).reasoning.effort, "none");
+    assert.deepEqual(events.find(e => e.type === "tool-input-available")?.input, { ...dates, salesChannel: "Online Store" });
+    const report = events.find(e => e.type === "tool-output-available")?.output as Report;
+    assert.equal(report.chart, "number");
+    assert.deepEqual(report.rows.map(row => row.value), [143600]);
+  } finally {
+    process.env = previous;
+  }
+});
+
 test("paid models fail closed", async () => {
   process.env.OPENROUTER_MODEL_ID = "provider/paid-model";
   try {
@@ -276,6 +293,18 @@ test("a rate limit gives a safe retry message without exposing provider diagnost
   assertNoReport(events);
   assert.equal(fetch.mock.callCount(), 1);
   assert.ok(events.some(e => e.type === "text-delta" && /busy|retry/i.test(e.delta)));
+});
+
+test("an exhausted quota shows a verified reset time without disclosing provider diagnostics", async t => {
+  const reset = Date.now() + 7_200_000;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: { code: 429, message: "untrusted-model-text" } }, {
+      status: 429, headers: { "X-RateLimit-Reset": String(reset) },
+    })
+  );
+  const events = await stream("sales this month");
+  assertNoReport(events);
+  assert.ok(events.some(e => e.type === "text-delta" && e.delta.includes(new Date(reset).toUTCString().slice(5, 22) + " UTC")));
 });
 
 test("malformed requests and missing configuration fail before the model call", async () => {

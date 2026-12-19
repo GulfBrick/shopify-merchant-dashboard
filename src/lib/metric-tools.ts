@@ -36,7 +36,8 @@ export function metricTools(dates: DateRange) {
     salesChannel: z.string().trim().min(1).max(80).optional().describe("Exact named sales channel"),
     limit: z.number().int().min(1).max(100).optional().describe("Number of top groups requested"),
   };
-  const groups = z.enum(["product", "category"]).optional();
+  const groups = z.enum(["product", "category"]).optional()
+    .describe("Only for a requested breakdown. Omit for one total or rate, including a filtered total.");
   const regular = z.strictObject({ ...fields, groupBy: groups });
   return {
     getNetSales: tool({ description: descriptions.getNetSales, inputSchema: regular }),
@@ -64,7 +65,7 @@ Today is ${DEMO_REFERENCE_DATE}. The server resolved the range. Copy startDate="
 Use exactly one tool call. Never invent results or include an explanation. Omit unused arguments.
 Choose getNetSales for money or sales trends. Choose getProductSales for best sellers and revenue by product.
 Omit limit for comparisons such as "units ordered by product". Only set limit for a requested ranking.
-For "top 10 products by revenue" set limit=10 and rankBy="netSalesCents". For units kept use "netUnitsSold".
+For "top 10 products by revenue" set limit=10 and rankBy="netSalesCents".
 Use getReturns for counts of items that came back, getReturnRate for the percent of fulfilled units returned,
 and getRepeatCustomerRate for the share of customers who came back.
 "By week", "daily" and "per month" require interval. A date range alone does not.
@@ -73,5 +74,7 @@ Use category for a whole class of items, even when ranking products. Use product
 "By category" needs groupBy="category". Return reasons need groupBy="reason".
 Map "online store only" to salesChannel="Online Store". "jakets" means jackets.
 Use the merchant's product names or category and channel filters only when mentioned. Never invent a product ID.
-If the request cannot be expressed by one of these tools, give no figures.`;
+If the request cannot be expressed by one of these tools, give no figures.
+For a product ranking default to rankBy="unitsOrdered". Use "netSalesCents" only when ranking by money, "netUnitsSold" only for units kept.
+Omit groupBy for the default product ranking and for single totals or rates. A category or channel filter alone is not a breakdown.`;
 }

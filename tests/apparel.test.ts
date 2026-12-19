@@ -102,6 +102,12 @@ test("a category includes styles whose titles omit the category name", () => {
   assert.deepEqual(requestedInput(named, "Which Field Hoodies sold in August?", styles), named);
 });
 
+test("a filtered rate retains only a requested breakdown", () => {
+  const args = { ...defaultRange, category: "Boots", groupBy: "product" as const };
+  assert.deepEqual(requestedInput(args, "Boot return rate?", rows, "getReturnRate"), { ...defaultRange, category: "Boots" });
+  assert.deepEqual(requestedInput(args, "Boot return rate by product?", rows, "getReturnRate"), args);
+});
+
 test("The apparel report uses the fulfilled boot cohort", () => {
   const report = expected("What is the recent return rate for boots?", "getReturnRate", { ...defaultRange, category: "Boots" });
   const [row] = report.rows;
