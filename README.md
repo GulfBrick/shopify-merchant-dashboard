@@ -1,36 +1,42 @@
-# Shopify Merchant Tool
+# Shopify Merchant Dashboard
 
-**Apparel dashboard preview**
+[Open the dashboard](https://shopify-merchant-dashboard.vercel.app/) · [Direct Vercel preview](https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app/)
 
-**Public Vercel URL** — Pending deployment and a signed-out access check.
+Ask a question about [fictional apparel orders](data/apparel-demo.csv) and the dashboard charts the answer. The demo uses **October 27, 2025** as today and displays amounts in USD. The data is invented. No Shopify account or sign-in is required.
 
-**Winter jacket screenshot** — Pending a real browser capture from the public preview. The historical screenshot below shows a different dataset and an earlier layout.
+### Winter jacket returns
 
-The preview is designed for [fictional apparel orders](data/apparel-demo.csv). All product names, shoppers, orders, returns and prices in that file are invented for testing. The reference day is **October 27, 2025**. Currency is assumed to be USD.
+**Which winter jackets came back last week?** Two Fjord jackets and one Cairn came back, for **$455 refunded**. The chart uses return dates from October 20–26 inclusive. It excludes rain jackets and the return on Monday, October 27.
 
-### Winter jacket check
+![Live winter jacket returns with two Fjord units refunded for $320 and one Cairn for $135](docs/winter-jacket.png)
 
-Ask “Which winter jackets came back last week?” Look for one `getReturns` call grouped by product, with the winter jacket filter and **October 20–26** as inclusive return dates. The fictional file contains two Fjord Winter Jacket returns and one Cairn Winter Jacket return, with $455 refunded in total. The rain jacket and the October 27 return fall outside this question. The local browser check reproduced those figures with a deterministic tool selector. The provider and public preview still need a live check.
+The signed-out preview called `getReturns` with `product="winter jacket"` and `groupBy="product"`. The chart appeared in 7.365 seconds on the second run. The first run took 4.519 seconds.
 
-### Five preview checks
+### Five live acceptance checks
 
-These descriptions summarize the questions. Expected values come from the fictional apparel CSV. All five rendered correctly in local tests at 1440, 390 and 320 CSS pixels using a local tool selector. Those tests exercised the date rules, filters, calculations, streaming and display. They cannot measure model accuracy or live response time.
+On December 19, 2026 UTC, I tested [build 9953e57](https://github.com/GulfBrick/shopify-merchant-dashboard/commit/9953e57284925ec50a6bc1093a10d6d94546c18d) in signed-out Chrome using OpenRouter’s `nvidia/nemotron-3.5-lightning:free`. Each question was submitted once per run. The table shows **the second run**. All five questions returned the expected figures and rendered without a crash. **Three of five** were under five seconds.
 
-| Question summary | Expected tool and arguments in 2025 | Expected display | Live call and arguments | Correct call | Rendered | Seconds to first chart |
-| --- | --- | --- | --- | --- | --- | --- |
-| Online revenue over the last 30 complete days | `getNetSales` · Sep 27–Oct 26 · Online Store | $1,436.00 net sales | Not run | — | — | — |
-| Five best-selling hoodie styles for August | `getProductSales` · Aug 1–31 · Hoodies · top 5 by units ordered | Table with Swell 3, Field 2 and Brook 1 | Not run | — | — | — |
-| Recent boot returns as a percentage of fulfilled units | `getReturnRate` · Sep 27–Oct 26 · Boots | 25% from 1 of 4 fulfilled units | Not run | — | — | — |
-| Most common reasons for September jacket returns | `getReturns` · Sep 1–30 · Jackets · by reason | Too small 3, Colour 1 | Not run | — | — | — |
-| Proportion of buyers who have bought before | `getRepeatCustomerRate` · Sep 27–Oct 26 · all buyers | 30.77% from 4 of 13 buyers | Not run | — | — | — |
+| ID and question summary | Validated tool | Inclusive dates in 2025 and other arguments | Visible result | Correct call | Rendered | Seconds to first chart |
+| --- | --- | --- | --- | --- | --- | ---: |
+| AQ-01 · Online revenue, last 30 days | `getNetSales` | Sep 27–Oct 26 · `salesChannel="Online Store"` | $1,436.00 | Yes | Yes | **5.511** |
+| AQ-06 · Top five hoodies in August | `getProductSales` | Aug 1–31 · `category="Hoodies"` · `limit=5` · `rankBy="unitsOrdered"` · `groupBy="product"` | Swell 3, Field 2, Brook 1 | Yes¹ | Yes | **5.732** |
+| AQ-12 · Recent boot return rate | `getReturnRate` | Sep 27–Oct 26 · `category="Boots"` | 25% · 1 of 4 fulfilled units | Yes | Yes | 2.731 |
+| AQ-16 · September jacket return reasons | `getReturns` | Sep 1–30 · `category="Jackets"` · `groupBy="reason"` | Too small 3, Colour 1 | Yes | Yes | 4.652 |
+| AQ-18 · Repeat buyer share | `getRepeatCustomerRate` | Sep 27–Oct 26 · no filter | 30.77% · 4 of 13 buyers | Yes | Yes | 1.962 |
 
-Time each submission until its first populated chart, table or metric card appears. Exclude the loading placeholder and the existing overview. Compare the streamed `tool-input-available` and `tool-output-available` events with the expected arguments and values. Record failures as observed.
+¹ The [exact argument check](docs/live-2.json) matched four of five calls. AQ-06 specified the [default product grouping](src/lib/report.ts) explicitly. I counted it as functionally correct because the category, quantity measure, top-five limit and ranking all matched. The file retains the mismatch.
+
+The [first run](docs/live-1.json) had two filter errors. AQ-06 and AQ-16 searched product titles instead of filtering by category. Both gave the expected figures on this file, but a style without the category in its name could be missed. The [server](src/lib/merchant-question.ts) now checks the full term against the catalogue before applying the filter. A specific phrase such as “winter jacket” stays specific.
+
+Timing starts at form submission and ends at the first visible, populated chart, table or card. The loader and overview do not count. Each test checked the streamed tool input and output, the displayed labels and the numbers in the report against the fictional CSV. The recorded calls reflect the validated arguments used by the server. The browser allowed only the dashboard origin, blocking the optional Vercel toolbar. These five questions do not establish a score for the 20-question set.
 
 ### Preview data and access
 
-Use `ORDERS_SOURCE=apparel` for the fictional preview. In this mode “last N days” ends yesterday, and a missing or vague window defaults to 30 complete days. The default window runs from September 27 through October 26. A named period like “this month” still runs through October 27. Weeks remain Monday through Sunday.
+The `apparel-preview` branch uses `ORDERS_SOURCE=apparel`. “Last N days” ends yesterday. A missing or vague window defaults to the 30 complete days from September 27 through October 26. “This month” includes October 27. Weeks run Monday through Sunday.
 
-Only the API route reads `OPENROUTER_API_KEY` and `OPENROUTER_MODEL_ID`. Configure these as server variables for the intended Preview branch. Use a free tool-calling model, limit public requests to `/api/chat` and verify anonymous access before sharing the URL. Questions go to OpenRouter and its model provider. Keep personal information out of them. The public repository contains the full fictional CSVs. Browser responses contain aggregate reports, product labels and IDs, filters, dates and counts.
+Only the preview branch has the server variables `OPENROUTER_API_KEY` and `OPENROUTER_MODEL_ID`. Production uses `DASHBOARD_PREVIEW_URL` to send visitors to the branch preview. The public preview limits `POST /api/chat` to 12 requests per IP per minute in each region. The free model has a separate shared quota. New questions can temporarily fail if the quota runs out. The overview and export still work.
+
+OpenRouter and the model provider receive the current question, instructions and tool schemas. Keep personal details out of questions. Both fictional CSVs are public. Browser responses include product labels and IDs, filters, dates and aggregate results.
 
 ### How the page is built
 

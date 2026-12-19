@@ -1,0 +1,201 @@
+{
+  "origin": "https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app",
+  "started_utc": "2026-12-19T22:43:30.422833+00:00",
+  "rows": [
+    {
+      "case": "jacket",
+      "submitted": true,
+      "crash": false,
+      "page_errors": 0,
+      "blocked": 1,
+      "http_status": 200,
+      "tool": "getReturns",
+      "arguments": {
+        "startDate": "2025-10-20",
+        "endDate": "2025-10-26",
+        "product": "winter jacket",
+        "groupBy": "product"
+      },
+      "correct_call": true,
+      "chart": "bar",
+      "rendered": true,
+      "values_match": true,
+      "labels_match": true,
+      "first_render_ms": 7365,
+      "under_5s": false,
+      "passed": false,
+      "failures": [
+        "time_over_target"
+      ],
+      "page_status": 200,
+      "calls": 1,
+      "outputs": 1,
+      "values": [
+        2,
+        1
+      ],
+      "visible_counts_match": true,
+      "screenshot": "winter-jacket.png"
+    },
+    {
+      "case": "AQ-01",
+      "submitted": true,
+      "crash": false,
+      "page_errors": 0,
+      "blocked": 1,
+      "http_status": 200,
+      "tool": "getNetSales",
+      "arguments": {
+        "startDate": "2025-09-27",
+        "endDate": "2025-10-26",
+        "salesChannel": "Online Store"
+      },
+      "correct_call": true,
+      "chart": "number",
+      "rendered": true,
+      "values_match": true,
+      "labels_match": true,
+      "first_render_ms": 5511,
+      "under_5s": false,
+      "passed": false,
+      "failures": [
+        "time_over_target"
+      ],
+      "page_status": 200,
+      "calls": 1,
+      "outputs": 1,
+      "values": [
+        143600
+      ]
+    },
+    {
+      "case": "AQ-06",
+      "submitted": true,
+      "crash": false,
+      "page_errors": 0,
+      "blocked": 1,
+      "http_status": 200,
+      "tool": "getProductSales",
+      "arguments": {
+        "startDate": "2025-08-01",
+        "endDate": "2025-08-31",
+        "category": "Hoodies",
+        "limit": 5,
+        "groupBy": "product",
+        "rankBy": "unitsOrdered"
+      },
+      "correct_call": false,
+      "chart": "table",
+      "rendered": true,
+      "values_match": true,
+      "labels_match": true,
+      "first_render_ms": 5732,
+      "under_5s": false,
+      "passed": false,
+      "failures": [
+        "call_mismatch",
+        "time_over_target"
+      ],
+      "page_status": 200,
+      "calls": 1,
+      "outputs": 1,
+      "values": [
+        3,
+        2,
+        1
+      ],
+      "visible_counts_match": true
+    },
+    {
+      "case": "AQ-12",
+      "submitted": true,
+      "crash": false,
+      "page_errors": 0,
+      "blocked": 1,
+      "http_status": 200,
+      "tool": "getReturnRate",
+      "arguments": {
+        "startDate": "2025-09-27",
+        "endDate": "2025-10-26",
+        "category": "Boots"
+      },
+      "correct_call": true,
+      "chart": "number",
+      "rendered": true,
+      "values_match": true,
+      "labels_match": true,
+      "first_render_ms": 2731,
+      "under_5s": true,
+      "passed": true,
+      "failures": [],
+      "page_status": 200,
+      "calls": 1,
+      "outputs": 1,
+      "values": [
+        25
+      ]
+    },
+    {
+      "case": "AQ-16",
+      "submitted": true,
+      "crash": false,
+      "page_errors": 0,
+      "blocked": 1,
+      "http_status": 200,
+      "tool": "getReturns",
+      "arguments": {
+        "startDate": "2025-09-01",
+        "endDate": "2025-09-30",
+        "category": "Jackets",
+        "groupBy": "reason"
+      },
+      "correct_call": true,
+      "chart": "bar",
+      "rendered": true,
+      "values_match": true,
+      "labels_match": true,
+      "first_render_ms": 4652,
+      "under_5s": true,
+      "passed": true,
+      "failures": [],
+      "page_status": 200,
+      "calls": 1,
+      "outputs": 1,
+      "values": [
+        3,
+        1
+      ],
+      "visible_counts_match": true
+    },
+    {
+      "case": "AQ-18",
+      "submitted": true,
+      "crash": false,
+      "page_errors": 0,
+      "blocked": 1,
+      "http_status": 200,
+      "tool": "getRepeatCustomerRate",
+      "arguments": {
+        "startDate": "2025-09-27",
+        "endDate": "2025-10-26"
+      },
+      "correct_call": true,
+      "chart": "number",
+      "rendered": true,
+      "values_match": true,
+      "labels_match": true,
+      "first_render_ms": 1962,
+      "under_5s": true,
+      "passed": true,
+      "failures": [],
+      "page_status": 200,
+      "calls": 1,
+      "outputs": 1,
+      "values": [
+        30.77
+      ]
+    }
+  ],
+  "mode": "Live, signed-out Chrome, one attempt per case, no retry",
+  "timing": "Form submission to animation frame following first populated visible result, excluding placeholder. Under 5000 ms assessed separately."
+}
