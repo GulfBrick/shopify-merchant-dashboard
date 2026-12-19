@@ -3,7 +3,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { z } from "zod";
-import baseline from "../docs/live-2.json";
 import { displayKind } from "../src/lib/display";
 import type { Report } from "../src/lib/report";
 import { sampleCases } from "./check-sample";
@@ -14,20 +13,26 @@ type Check = {
   values: number[]; chart?: string;
 };
 
-// Use the public equivalents of the five original scenarios. --workbook uses the local wording.
-const prompts: Record<string, string> = {
-  "AQ-01": "How much did the online store sell in the last 30 days?",
-  "AQ-06": "Show me the top 5 hoodies for August",
-  "AQ-12": "What is the return rate for boots recently?",
-  "AQ-16": "September return reasons for jakets, ranked",
-  "AQ-18": "What percentage of customers are repeat buyers?",
-  jacket: "Which winter jackets came back last week?",
-};
-
-const apparel: Check[] = baseline.rows.map(row => ({
-  id: row.case, question: prompts[row.case], tool: row.tool,
-  args: row.arguments, values: row.values, chart: row.chart,
-}));
+const preview = "https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app";
+const last30Days = { startDate: "2025-09-27", endDate: "2025-10-26" };
+// Expected inputs and values from docs/live-2.json. The documentation is excluded from Vercel builds.
+const apparel: Check[] = [
+  { id: "AQ-01", question: "How much did the online store sell in the last 30 days?",
+    tool: "getNetSales", args: { ...last30Days, salesChannel: "Online Store" }, chart: "number", values: [143600] },
+  { id: "AQ-06", question: "Show me the top 5 hoodies for August", tool: "getProductSales",
+    args: { startDate: "2025-08-01", endDate: "2025-08-31", category: "Hoodies",
+      limit: 5, groupBy: "product", rankBy: "unitsOrdered" }, chart: "table", values: [3, 2, 1] },
+  { id: "AQ-12", question: "What is the return rate for boots recently?",
+    tool: "getReturnRate", args: { ...last30Days, category: "Boots" }, chart: "number", values: [25] },
+  { id: "AQ-16", question: "September return reasons for jakets, ranked", tool: "getReturns",
+    args: { startDate: "2025-09-01", endDate: "2025-09-30", category: "Jackets", groupBy: "reason" },
+    chart: "bar", values: [3, 1] },
+  { id: "AQ-18", question: "What percentage of customers are repeat buyers?",
+    tool: "getRepeatCustomerRate", args: last30Days, chart: "number", values: [30.77] },
+  { id: "jacket", question: "Which winter jackets came back last week?", tool: "getReturns",
+    args: { startDate: "2025-10-20", endDate: "2025-10-26", product: "winter jacket", groupBy: "product" },
+    chart: "bar", values: [2, 1] },
+];
 const sample: Check[] = sampleCases.map(([question, tool, args, values], i) =>
   ({ id: "sample-" + (i + 1), question, tool, args, values }));
 
@@ -40,7 +45,7 @@ export function options(argv: string[]) {
   const source = flags.source ?? "apparel";
   if (source !== "apparel" && source !== "sample") throw Error("Choose --source apparel or --source sample.");
   const port = source === "sample" && /^\d+$/.test(positionals[0]) ? positionals.shift() : "3000";
-  const base = flags["base-url"] ?? flags.url ?? (source === "apparel" ? baseline.origin : "http://127.0.0.1:" + port);
+  const base = flags["base-url"] ?? flags.url ?? (source === "apparel" ? preview : "http://127.0.0.1:" + port);
   const url = new URL(base);
   const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
   if (url.username || url.password || url.pathname !== "/" || url.search || url.hash ||
@@ -58,7 +63,7 @@ export function options(argv: string[]) {
     if (!check?.question) throw Error("Unknown case. Choose " + available.map(c => c.id).join(", "));
     return check;
   });
-  const origin = url.origin === "https://shopify-merchant-dashboard.vercel.app" ? baseline.origin : url.origin;
+  const origin = url.origin === "https://shopify-merchant-dashboard.vercel.app" ? preview : url.origin;
   return { origin, source, browser, checks, out: flags.out, workbook: flags.workbook } as const;
 }
 

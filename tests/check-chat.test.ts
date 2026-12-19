@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { options, scoreStream } from "../scripts/check-chat";
+import recorded from "../docs/live-2.json";
+
+test("apparel expectations reproduce the recorded inputs, chart types and values", () => {
+  const { origin, checks } = options(["--include-jacket"]);
+  assert.equal(origin, recorded.origin);
+  for (const c of checks) {
+    const row = recorded.rows.find(r => r.case === c.id);
+    assert.ok(row);
+    assert.equal(c.tool, row.tool);
+    assert.deepEqual(c.args, row.arguments);
+    assert.equal(c.chart, row.chart);
+    assert.deepEqual(c.values, row.values);
+  }
+});
 
 test("the default preview checks only the five recorded apparel questions", () => {
   const { origin, source, browser, checks } = options([]);
