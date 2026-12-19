@@ -83,11 +83,11 @@ Empty results, unsupported questions and service problems replace the placeholde
 
 ## Run the dashboard
 
-Use Node.js 22 or 24 and npm. Once the preview branch is published, run these commands in PowerShell.
+Use Node.js 22 or 24 and npm. Run these commands in PowerShell.
 
 ```powershell
-git clone --single-branch --branch apparel-preview https://github.com/GulfBrick/shopify-merchant-tool.git
-cd shopify-merchant-tool
+git clone --single-branch --branch apparel-preview https://github.com/GulfBrick/shopify-merchant-dashboard.git
+cd shopify-merchant-dashboard
 npm ci
 Copy-Item .env.example .env.local
 ```
