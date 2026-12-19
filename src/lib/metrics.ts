@@ -4,6 +4,7 @@ import type { OrderLine } from "./orders";
 export type MetricQuery = DateRange & {
   productId?: string;
   category?: string;
+  categories?: string[];
   salesChannel?: string;
 };
 
@@ -17,6 +18,7 @@ export function selectMetricLines(rows: Lines, query: MetricQuery, dateField: "o
     return date !== null && date >= query.startDate && date <= query.endDate
       && (query.productId === undefined || line.productId === query.productId)
       && (query.category === undefined || line.productCategory === query.category)
+      && (query.categories === undefined || query.categories.includes(line.productCategory))
       && (query.salesChannel === undefined || line.salesChannel === query.salesChannel);
   });
 }
@@ -64,11 +66,12 @@ export function getProductSales(rows: Lines, query: MetricQuery): ProductSales[]
   );
 }
 
-export type GroupBy = "product" | "category" | "reason";
+export type GroupBy = "product" | "category" | "reason" | "channel";
 export type ReturnsQuery = MetricQuery & { groupBy?: GroupBy };
 
 export function metricGroup(line: OrderLine, by: GroupBy) {
   if (by === "product") return { key: line.productId, label: line.productTitle };
+  if (by === "channel") return { key: line.salesChannel, label: line.salesChannel };
   const label = by === "category" ? line.productCategory : line.returnReason ?? "Unspecified";
   return { key: label, label };
 }
@@ -118,10 +121,32 @@ export function getReturnRate(rows: Lines, query: MetricQuery) {
   return { unitsReturned, unitsFulfilled, ratePct: percentage(unitsReturned, unitsFulfilled) };
 }
 
-export function getRepeatCustomerRate(rows: Lines, query: MetricQuery) {
+export function getRepeatCustomerRate(rows: Lines, query: MetricQuery & { ordersPerBuyer: number }):
+  { matchingCustomers: number; totalCustomers: number };
+export function getRepeatCustomerRate(rows: Lines, query: MetricQuery):
+  { repeatCustomers: number; totalCustomers: number; ratePct: number | null };
+export function getRepeatCustomerRate(rows: Lines, query: MetricQuery & { ordersPerBuyer?: number }) {
+  const lines = selectMetricLines(rows, query, "orderDate");
+  // A repeat flag can refer to an earlier period. Count distinct checkouts for an exact frequency.
+  if (query.ordersPerBuyer !== undefined) {
+    if (!Number.isSafeInteger(query.ordersPerBuyer) || query.ordersPerBuyer < 1) {
+      throw new RangeError("Orders per buyer must be a positive integer.");
+    }
+    const orders = new Map<string, Set<string>>();
+    for (const line of lines) {
+      const ids = orders.get(line.customerId) ?? new Set<string>();
+      ids.add(line.orderId);
+      orders.set(line.customerId, ids);
+    }
+    let matchingCustomers = 0;
+    for (const ids of orders.values()) {
+      if (ids.size === query.ordersPerBuyer) matchingCustomers++;
+    }
+    return { matchingCustomers, totalCustomers: orders.size };
+  }
   const all = new Set<string>();
   const repeat = new Set<string>();
-  for (const line of selectMetricLines(rows, query, "orderDate")) {
+  for (const line of lines) {
     all.add(line.customerId);
     if (line.isRepeatCustomer) repeat.add(line.customerId);
   }

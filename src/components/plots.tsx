@@ -4,12 +4,12 @@ import {
   CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import type { Report, ReportRow } from "@/lib/report";
-import { barScale, formatRange, formatValue } from "@/lib/display";
+import { barScale, formatRange, formatValue, groupLabel } from "@/lib/display";
 
 const colors = ["#08795d", "#4167bb", "#b85417", "#8c4b92", "#457680", "#b33760", "#776613"];
 const short = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
-const units = { units: "Units", cents: "USD", percent: "Percent" };
+const units = { units: "Units", cents: "USD", percent: "Percent", buyers: "Buyers" };
 
 export function dateLabel(value: string) {
   if (/^\d{4}-\d\d$/.test(value)) return month.format(new Date(value + "-01"));
@@ -79,14 +79,14 @@ export function Trend({ report }: { report: Report }) {
 export function Comparison({ report }: { report: Report }) {
   const scale = barScale(report);
   return <div className="comparison" data-chart="bar">
-    <div className="bar-legend"><span>{report.query.groupBy ?? "Product"}</span><span>{units[report.unit]}</span></div>
+    <div className="bar-legend"><span>{groupLabel(report.query.groupBy)}</span><span>{units[report.unit]}</span></div>
     <ol>
       {report.rows.map((row, i) => {
         const { left, width } = scale.position(row.value);
         const tip = row.refundCents !== undefined ? formatValue(row.refundCents, "cents") + " refunded"
           : row.unitsOrdered !== undefined ? row.unitsOrdered + " ordered · " + row.netUnitsSold + " kept"
           : row.unitsFulfilled !== undefined ? row.unitsReturned + " of " + row.unitsFulfilled + " units"
-          : row.totalCustomers !== undefined ? row.repeatCustomers + " of " + row.totalCustomers + " buyers"
+          : row.totalCustomers !== undefined ? (row.repeatCustomers ?? row.value) + " of " + row.totalCustomers + " buyers"
           : formatValue(row.value, report.unit);
         return <li key={i} tabIndex={0} aria-label={row.label + ", " + formatValue(row.value, report.unit) + ", " + tip}>
           <span>{row.label}{report.metric === "getReturns" && row.refundCents != null && <small className="refund">{tip}</small>}</span>

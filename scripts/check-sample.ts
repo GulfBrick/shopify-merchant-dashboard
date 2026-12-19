@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { UIMessageChunk } from "ai";
 import type { MetricName, ReportQuery } from "../src/lib/report";
 
-// Send five questions over HTTP to a running Next.js server using the fictional sample.
+// Exercise the original five sample reports on a local server.
 // The assertions are independent of the implementation and never load the server key.
 const october = { startDate: "2025-10-01", endDate: "2025-10-27" };
 const cases: [string, MetricName, ReportQuery, number[]][] = [

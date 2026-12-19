@@ -23,6 +23,7 @@ const problem = (message: string, status: number) =>
   Response.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request) {
+  const started = performance.now();
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return problem("Send a JSON question.", 415);
   }
@@ -45,7 +46,15 @@ export async function POST(request: Request) {
     onError: () => "I couldn't prepare the report. Please try again.",
     async execute({ writer }) {
       writer.write({ type: "start" });
+      let modelMs = 0;
+      let reportMs = 0;
       const finish = (delta: string) => {
+        const elapsed = performance.now() - started;
+        const ms = (duration: number) => Math.round(duration * 100) / 100;
+        // Durations only. No customer data, request text, or upstream diagnostics.
+        writer.write({ type: "data-timing", transient: true, data: {
+          modelMs: ms(modelMs), reportMs: ms(reportMs), serverMs: ms(elapsed),
+        } });
         writer.write({ type: "text-start", id: "answer" });
         writer.write({ type: "text-delta", id: "answer", delta });
         writer.write({ type: "text-end", id: "answer" });
@@ -57,6 +66,7 @@ export async function POST(request: Request) {
       const provider = createOpenRouter({ apiKey });
       const tools = metricTools(dates);
       let failure = "OpenRouter could not complete the request. Check the server configuration or try again.";
+      const modelStarted = performance.now();
       const result = streamText({
         model: provider.chat(model, {
           parallelToolCalls: false,
@@ -83,6 +93,7 @@ export async function POST(request: Request) {
         },
       });
       const calls = await Promise.resolve(result.toolCalls).catch(() => null);
+      modelMs = performance.now() - modelStarted;
       if (!calls || request.signal.aborted) {
         return finish(failure);
       }
@@ -93,6 +104,7 @@ export async function POST(request: Request) {
       }
 
       // No automatic execute handlers. Even if the provider emits two calls, neither one runs.
+      const reportStarted = performance.now();
       let orders;
       try {
         orders = storeOrders(source);
@@ -104,8 +116,10 @@ export async function POST(request: Request) {
       if (!selection) return finish("I couldn't match that filter. Please use a product, category or channel in this store.");
       // Stream the exact catalogue spelling used by the metric.
       if (selection.query.category) input.category = selection.query.category;
+      if (selection.query.categories) input.categories = selection.query.categories;
       if (selection.query.salesChannel) input.salesChannel = selection.query.salesChannel;
       const report = buildReport(selection.rows, call.toolName, selection.query);
+      reportMs = performance.now() - reportStarted;
       const toolCallId = crypto.randomUUID();
       writer.write({ type: "tool-input-available", toolName: call.toolName, toolCallId, input });
       writer.write({ type: "tool-output-available", toolCallId, output: { ...report, source } });
@@ -132,6 +146,9 @@ export async function POST(request: Request) {
         return finish(`Customers returned ${first.unitsReturned} of ${first.unitsFulfilled} fulfilled units ordered ${period} (${value}).`);
       }
       if (report.metric === "getRepeatCustomerRate") {
+        if (input.ordersPerBuyer) {
+          return finish(`${value} buyers placed exactly ${input.ordersPerBuyer} orders from ${period}.`);
+        }
         return finish(`${first.repeatCustomers} of ${first.totalCustomers} buyers were repeat customers for ${period} (${value}).`);
       }
       finish(`${first.label} for ${period} is ${value}.`);

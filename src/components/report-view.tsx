@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Bookmark, ChartNoAxesCombined, Table2, ChartNoAxesColumn, CircleAlert } from "lucide-react";
-import { displayKind, formatRange, formatValue, reportTitle } from "@/lib/display";
+import { displayKind, formatRange, formatValue, groupLabel, reportTitle } from "@/lib/display";
 import type { Report } from "@/lib/report";
 import { Comparison, rowDate, Trend } from "./plots";
 import { ReturnsBreakdown } from "./returns-breakdown";
@@ -10,8 +10,9 @@ import { ReturnsBreakdown } from "./returns-breakdown";
 export function DataTable({ report }: { report: Report }) {
   const ranking = report.metric === "getProductSales" && !report.query.interval;
   const split = report.rows.some(row => row.series);
-  const first = report.query.interval ? "Period" : report.query.groupBy ?? "Product";
+  const first = report.query.interval ? "Period" : groupLabel(report.query.groupBy);
   const label = report.metric === "getReturns" ? "Returned units"
+    : report.unit === "buyers" ? "Buyers"
     : report.unit === "percent" ? "Rate" : report.unit === "cents" ? "Net sales" : "Units";
   return <div className="table-wrap" data-chart="table" role="region" aria-label={reportTitle(report)} tabIndex={0}>
     <table className={ranking ? "ranking" : "details"}>
@@ -42,7 +43,9 @@ export function DataTable({ report }: { report: Report }) {
 export function NumberCard({ report }: { report: Report }) {
   const [row] = report.rows;
   let note = "";
-  if (row.value === null) note = "No qualifying purchases in this period.";
+  if (row.totalCustomers === 0 && row.value === null) note = "0 buyers matched these filters. A repeat rate is unavailable.";
+  else if (row.value === null) note = "No qualifying purchases in this period.";
+  else if (report.unit === "buyers") note = `Based on distinct orders from ${row.totalCustomers} ${row.totalCustomers === 1 ? "buyer" : "buyers"} in this period.`;
   else if (row.totalCustomers !== undefined) note = `${row.repeatCustomers} of ${row.totalCustomers} buyers were repeat customers.`;
   else if (row.unitsFulfilled !== undefined) note = `${row.unitsReturned} of ${row.unitsFulfilled} fulfilled units came back.`;
   else if (row.refundCents !== undefined) note = `${formatValue(row.refundCents, "cents")} in refunds.`;
@@ -63,8 +66,8 @@ export function AnswerReport({ report, saved, toggle }: { report: Report; saved:
   const [table, setTable] = useState(false);
   const kind = displayKind(report);
   const empty = kind === "empty";
-  const { category, salesChannel } = report.query;
-  const context = [category, salesChannel, report.metric === "getReturns" ? "Return dates" : "Order dates"]
+  const { category, categories, salesChannel } = report.query;
+  const context = [category, categories?.join(" or "), salesChannel, report.metric === "getReturns" ? "Return dates" : "Order dates"]
     .filter(Boolean).join(" · ");
   const noRates = report.unit === "percent" && report.rows.every(r => r.value === null);
   return <>

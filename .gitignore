@@ -40,6 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+__pycache__/
+/live-results/
 
 # Private order exports and local copies. Only fictional demos are shared.
 /data/private/

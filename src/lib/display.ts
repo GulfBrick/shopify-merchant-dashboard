@@ -1,5 +1,5 @@
 import type { DateRange } from "./dates";
-import type { Report } from "./report";
+import { buyerCountLabel, type Report } from "./report";
 
 /** A one-item comparison is still a comparison. Only a missing row set is empty. */
 export function displayKind({ rows, metric, query, chart }: Report): Report["chart"] | "empty" | "table" {
@@ -53,6 +53,10 @@ export function formatRange({ startDate, endDate }: DateRange): string {
 const frequencies = { day: "daily", week: "weekly", month: "monthly" };
 const rankings = { netSalesCents: "revenue", unitsOrdered: "units ordered", netUnitsSold: "units kept" };
 
+export function groupLabel(group: Report["query"]["groupBy"]) {
+  return group === "channel" ? "Sales channel" : group ?? "Product";
+}
+
 export function reportTitle({ metric, query }: Report): string {
   const { interval, limit, rankBy = "unitsOrdered" } = query;
   const group = query.groupBy ?? (metric === "getProductSales" ? "product" : undefined);
@@ -61,16 +65,18 @@ export function reportTitle({ metric, query }: Report): string {
     getProductSales: rankings[rankBy],
     getReturns: "returns",
     getReturnRate: "return rate",
-    getRepeatCustomerRate: "repeat customer rate",
+    getRepeatCustomerRate: query.ordersPerBuyer === undefined
+      ? "repeat customer rate" : buyerCountLabel(query.ordersPerBuyer).toLowerCase(),
   };
   const measure = names[metric];
   let title = interval ? frequencies[interval] + " " + measure : measure;
   if (group && limit) {
-    const plural = group === "category" ? "categories" : group + "s";
-    const top = limit === 1 ? "top " + group : "top " + limit + " " + plural;
+    const name = groupLabel(group).toLowerCase();
+    const plural = group === "category" ? "categories" : name + "s";
+    const top = limit === 1 ? "top " + name : "top " + limit + " " + plural;
     title = interval ? title + " for " + top : top + " by " + measure;
   } else if (group) {
-    title += " by " + group;
+    title += " by " + groupLabel(group).toLowerCase();
   }
   return title[0].toUpperCase() + title.slice(1);
 }

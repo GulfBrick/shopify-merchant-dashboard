@@ -268,6 +268,56 @@ test("a channel filter alone requests a single total using the store's channel n
   }
 });
 
+function timingData(events: UIMessageChunk[]) {
+  const durations = events.filter(e => e.type === "data-timing");
+  assert.equal(durations.length, 1);
+  assert.ok("data" in durations[0]);
+  return durations[0].data as Record<string, number>;
+}
+
+test("apparel questions retain the requested measure, dates and breakdown", async () => {
+  const previous = process.env;
+  process.env = { ...previous, ORDERS_SOURCE: "apparel" };
+  const last30 = { startDate: "2025-09-27", endDate: "2025-10-26" };
+  const week = { startDate: "2025-10-20", endDate: "2025-10-26" };
+  const examples: [string, Report["metric"], ReportQuery, (number | null)[]][] = [
+    ["Compare online vs POS sales", "getNetSales", { ...last30, groupBy: "channel" }, [143600, 17800]],
+    ["How many buyers ordered twice this month?", "getRepeatCustomerRate", { ...thisMonth, ordersPerBuyer: 2 }, [2]],
+    ["Repeat buyers for scarves and beanies", "getRepeatCustomerRate", { ...last30, categories: ["Scarves", "Beanies"] }, [null]],
+    ["Is repeat buyer share growing?", "getRepeatCustomerRate", { ...last30, interval: "week" }, [0, 25, 50, 25, 50]],
+    ["Sales by wk", "getNetSales", { ...last30, interval: "week" }, [19000, 22000, 13600, 46500, 60300]],
+    ["Jacket sales and returns for last week", "getNetSales", { ...week, category: "Jackets" }, [48000]],
+  ];
+  try {
+    for (const [question, name, input, values] of examples) {
+      calls = [{ name, input }];
+      const events = await stream(question);
+      const reports = events.filter(e => e.type === "tool-output-available");
+      assert.equal(reports.length, 1, question);
+      const report = reports[0].output as Report;
+      assert.deepEqual(report.rows.map(r => r.value), values, question);
+      assert.deepEqual(report.query, input);
+      const timing = timingData(events);
+      assert.deepEqual(Object.keys(timing).sort(), ["modelMs", "reportMs", "serverMs"]);
+      assert.ok(timing.serverMs + 0.01 >= timing.reportMs + timing.modelMs);
+      assert.ok(timing.reportMs >= 0 && timing.modelMs >= 0);
+    }
+    calls = [{ name: "getRepeatCustomerRate", input: last30 }];
+    assertNoReport(await stream("Repeat buyers for scarves and beanies"));
+  } finally {
+    process.env = previous;
+  }
+});
+
+test("unsupported requests have no provider time or report time", async () => {
+  const events = await stream("What was my advertising spend in October?");
+  assertNoReport(events);
+  const timing = timingData(events);
+  assert.equal(timing.modelMs, 0);
+  assert.equal(timing.reportMs, 0);
+  assert.equal(requests.length, 0);
+});
+
 test("paid models fail closed", async () => {
   process.env.OPENROUTER_MODEL_ID = "provider/paid-model";
   try {

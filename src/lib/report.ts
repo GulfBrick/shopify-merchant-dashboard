@@ -12,6 +12,7 @@ export type ReportQuery = MetricQuery & {
   groupBy?: GroupBy;
   rankBy?: "unitsOrdered" | "netUnitsSold" | "netSalesCents";
   limit?: number;
+  ordersPerBuyer?: number;
 };
 
 export type ReportRow = {
@@ -36,7 +37,7 @@ export type Report = {
   metric: MetricName;
   query: ReportQuery;
   chart: "line" | "bar" | "number";
-  unit: "cents" | "percent" | "units";
+  unit: "cents" | "percent" | "units" | "buyers";
   rows: ReportRow[];
 };
 
@@ -47,6 +48,10 @@ const labels: Record<MetricName, string> = {
   getReturnRate: "Return rate",
   getRepeatCustomerRate: "Repeat customer rate",
 };
+
+export function buyerCountLabel(count: number) {
+  return `Buyers with exactly ${count} ${count === 1 ? "order" : "orders"}`;
+}
 
 // Step across calendar boundaries in UTC so DST never moves a store date.
 function periods({ startDate, endDate, interval }: ReportQuery): DateRange[] {
@@ -67,8 +72,11 @@ function periods({ startDate, endDate, interval }: ReportQuery): DateRange[] {
   return ranges;
 }
 
-function splitGroups(lines: OrderLine[], metric: MetricName, by?: GroupBy) {
-  if (!by) return [{ key: metric, label: labels[metric], lines }];
+function splitGroups(lines: OrderLine[], metric: MetricName, by?: GroupBy, ordersPerBuyer?: number) {
+  if (!by) {
+    const label = ordersPerBuyer === undefined ? labels[metric] : buyerCountLabel(ordersPerBuyer);
+    return [{ key: metric, label, lines }];
+  }
   const groups = new Map<string, { key: string; label: string; lines: OrderLine[] }>();
   for (const line of lines) {
     const { key, label } = metricGroup(line, by);
@@ -93,7 +101,7 @@ function splitGroups(lines: OrderLine[], metric: MetricName, by?: GroupBy) {
 
 /** Return only aggregate numbers. Recompute rates for each slice from its own counts. */
 function measure(lines: OrderLine[], metric: MetricName, range: DateRange,
-                 rankBy: ReportQuery["rankBy"] = "unitsOrdered") {
+                 { rankBy = "unitsOrdered", ordersPerBuyer }: ReportQuery) {
   switch (metric) {
     case "getNetSales": {
       const sales = getNetSales(lines, range);
@@ -112,11 +120,16 @@ function measure(lines: OrderLine[], metric: MetricName, range: DateRange,
       const { unitsReturned, refundCents } = getReturns(lines, range);
       return { unitsReturned, refundCents, value: unitsReturned };
     }
-    case "getReturnRate":
+    case "getReturnRate": {
+      const rate = getReturnRate(lines, range);
+      return { ...rate, value: rate.ratePct };
+    }
     case "getRepeatCustomerRate": {
-      const rate = metric === "getReturnRate"
-        ? getReturnRate(lines, range)
-        : getRepeatCustomerRate(lines, range);
+      if (ordersPerBuyer !== undefined) {
+        const { matchingCustomers, totalCustomers } = getRepeatCustomerRate(lines, { ...range, ordersPerBuyer });
+        return { value: matchingCustomers, totalCustomers };
+      }
+      const rate = getRepeatCustomerRate(lines, range);
       return { ...rate, value: rate.ratePct };
     }
   }
@@ -124,10 +137,13 @@ function measure(lines: OrderLine[], metric: MetricName, range: DateRange,
 
 /** Rank groups once for the whole range, then keep the same series in each period. */
 export function buildReport(rows: readonly OrderLine[], metric: MetricName, query: ReportQuery): Report {
-  const { interval, rankBy, limit } = query;
+  const { interval, rankBy, limit, ordersPerBuyer } = query;
   const by = query.groupBy ?? (metric === "getProductSales" ? "product" : undefined);
   if (by === "reason" && metric !== "getReturns") {
     throw new RangeError("Only returns can be grouped by reason.");
+  }
+  if (ordersPerBuyer !== undefined && metric !== "getRepeatCustomerRate") {
+    throw new RangeError("Order frequency applies only to buyers.");
   }
   if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
     throw new RangeError("The result limit must be a positive integer.");
@@ -135,8 +151,8 @@ export function buildReport(rows: readonly OrderLine[], metric: MetricName, quer
   const dateField = metric === "getReturns" ? "returnDate" : "orderDate";
   const selected = selectMetricLines(rows, query, dateField);
   const range = { startDate: query.startDate, endDate: query.endDate };
-  const ranked = splitGroups(selected, metric, by)
-    .map((group) => ({ ...group, totals: measure(group.lines, metric, range, rankBy) }))
+  const ranked = splitGroups(selected, metric, by, ordersPerBuyer)
+    .map((group) => ({ ...group, totals: measure(group.lines, metric, range, query) }))
     .sort((a, b) =>
       (b.totals.value ?? -Infinity) - (a.totals.value ?? -Infinity) || a.key.localeCompare(b.key, "en")
     )
@@ -146,7 +162,7 @@ export function buildReport(rows: readonly OrderLine[], metric: MetricName, quer
   const windows = interval ? periods(query) : [range];
   for (const window of windows) {
     for (const group of ranked) {
-      const summary = interval ? measure(group.lines, metric, window, rankBy) : group.totals;
+      const summary = interval ? measure(group.lines, metric, window, query) : group.totals;
       const dateLabel = interval === "month" ? window.startDate.slice(0, 7) : window.startDate;
       output.push({
         label: interval ? dateLabel : group.label,
@@ -158,11 +174,12 @@ export function buildReport(rows: readonly OrderLine[], metric: MetricName, quer
     }
   }
   const cents = metric === "getNetSales" || (metric === "getProductSales" && rankBy === "netSalesCents");
+  const rate = metric === "getReturnRate" || metric === "getRepeatCustomerRate";
   return {
     metric,
     query,
     chart: interval ? "line" : by ? "bar" : "number",
-    unit: cents ? "cents" : metric === "getReturnRate" || metric === "getRepeatCustomerRate" ? "percent" : "units",
+    unit: ordersPerBuyer !== undefined ? "buyers" : cents ? "cents" : rate ? "percent" : "units",
     rows: output,
   };
 }

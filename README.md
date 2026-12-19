@@ -30,6 +30,30 @@ The [first run](docs/live-1.json) had two filter errors. AQ-06 and AQ-16 searche
 
 Timing starts at form submission and ends at the first visible, populated chart, table or card. The loader and overview do not count. Each test checked the streamed tool input and output, the displayed labels and the numbers in the report against the fictional CSV. The recorded calls reflect the validated arguments used by the server. The browser allowed only the dashboard origin, blocking the optional Vercel toolbar. These five questions do not establish a score for the 20-question set.
 
+### Run the live checks
+
+From a clone with **Node.js 22 or 24, Python 3.10+, Python Playwright 1.48+ and Google Chrome** installed, run the following command. It starts a fresh signed-out browser against the [public apparel preview](https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app/). No local server or OpenRouter key is needed.
+
+```bash
+npm run check:live
+```
+
+The default run uses [20 equivalent questions](scripts/acceptance_cases.py) with the same dates, filters and expected outcomes. To use the original wording, give the runner a local copy of Erik’s workbook. The workbook stays on your computer. Only the question text goes to the preview. Keep personal details out of that column.
+
+```bash
+npm run check:live -- --workbook "/path/to/acceptance.xlsx" --include-jacket
+```
+
+Use `--only AQ-03 AQ-17` for a subset. The optional jacket check captures a screenshot separately from the twenty scored questions. Set `PYTHON` to the path of your Python interpreter if automatic selection fails. The default run takes about two minutes and uses the shared free-model quota. Each question gets one attempt. The runner pauses between submissions to respect the firewall. It stops on a quota reset notice or if the page fails the public apparel check.
+
+The [browser driver](scripts/preview_browser.py) waits for actual chart marks, table cells, a populated metric card or a message. The [scorer](scripts/acceptance.py) checks the validated call, dates, filters, values, labels and visible result. It accepts the explicit product grouping and units-ordered ranking when they match the defaults. A correct refusal has zero tool calls and no chart. A run exits nonzero if any check fails or misses the time target. Sanitized JSON goes into a new folder under `live-results/`. Raw questions, streams and credentials stay out of the log.
+
+- `modelMs` measures the SDK request through receipt of the completed tool selection, including the upstream round trip.
+- `reportMs` measures loading the server CSV, validating filters and computing the result.
+- `serverMs` measures time from entering the handler through preparing the answer. It includes the two stages above. The stream carries these durations in a transient `data-timing` event.
+- `answer_received_ms` measures form submission to the browser observing the answer event. `render_ms` measures from that event to the first populated frame. They use the browser clock. The difference between browser and server times also includes routing, buffering and scheduling.
+- `first_visible_ms` excludes the loader and includes the expected no-data messages. `first_chart_ms` stays null for messages. Timing starts after the page has loaded and excludes pauses between questions.
+
 ### Preview data and access
 
 The `apparel-preview` branch uses `ORDERS_SOURCE=apparel`. “Last N days” ends yesterday. A missing or vague window defaults to the 30 complete days from September 27 through October 26. “This month” includes October 27. Weeks run Monday through Sunday.
@@ -167,7 +191,8 @@ The Vercel AI SDK sends server-sent events. A supported request starts with a da
 ### How the route handles uncertainty
 
 - The [date parser](src/lib/question-dates.ts) uses October 27, 2025 as today. It accepts one window within May 1–October 27. Weeks start Monday. “Last 8 weeks” means eight completed weeks. In the original sample and local private modes, “last 14 days” includes today. The apparel demo uses 14 completed days.
-- “Best seller since summer?” needs dates in the original sample and private modes. The apparel demo applies the default window. “Sales and returns last week” needs a choice of metric. ROAS needs ad spend. These requests get an explanation or a clarification without invented figures.
+- Vague seasons use the default window in the apparel preview. A sales-and-returns question gets one clearly labelled metric. The original sample asks which to show first. Advertising costs and stock levels are unavailable.
+- Growth questions default to weekly points. A POS versus online split compares net sales by channel. Buying twice means exactly two distinct checkouts per buyer within the window. The ordinary repeat share still uses the repeat flag. A category union with zero buyers has no defined percentage.
 - The model receives the current question, instructions and tool schemas. The server keeps the CSV local. Avoid putting personal information in questions.
 - One model step requests a single tool, with parallel calls and retries disabled. Before executing, the server checks the number of calls, argument types, exact dates and key wording. Unknown, extra or invalid calls produce no report. Free-model rate limits produce a retry message. The stream never forwards unverified model text.
 - Malformed questions return HTTP 400. Missing server credentials or an invalid model setting return 503. After streaming starts, look for a text response without a tool result on clarification or provider failure.
@@ -176,7 +201,7 @@ The Vercel AI SDK sends server-sent events. A supported request starts with a da
 
 `npm run check` runs all offline tests, ESLint, strict TypeScript and a production build. [Stream tests](tests/chat-stream.test.ts) split responses across network chunks and check that a report arrives before the stream ends. [Display tests](tests/display.test.ts) cover chart selection and formatting. [Overview tests](tests/overview.test.ts) compare the dashboard to the underlying metrics. [Apparel tests](tests/apparel.test.ts) check fixed examples with supplied tool arguments. [Route tests](tests/chat.test.ts) simulate the provider's streaming HTTP responses while exercising the real SDK, handler and CSV calculations. No key is needed for offline tests.
 
-With a configured server running on **sample** data, run `npm run check:live` in another terminal. This sends the five questions above to OpenRouter through the local route and checks the tool, dates, arguments and actual values. For another port use `npm run check:live -- 3100`. These requests use free-model quota and depend on availability.
+For the original five HTTP checks against a local server with **sample** data, use `npm run check:sample`. To change the port use `npm run check:sample -- 3100`. For the public apparel dashboard use [the live browser checks](#run-the-live-checks). Both commands use free-model quota.
 
 ## Run the metrics offline
 
