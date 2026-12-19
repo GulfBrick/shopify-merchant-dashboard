@@ -31,8 +31,8 @@ export function metricTools(dates: DateRange) {
     endDate: z.literal(dates.endDate).describe("Last day, inclusive, YYYY-MM-DD"),
     interval: z.enum(["day", "week", "month"]).optional().describe("Only for a time series"),
     product: z.string().trim().min(1).max(100).optional()
-      .describe("Product words from the question, e.g. jacket. Omit for all products."),
-    category: z.string().trim().min(1).max(80).optional().describe("Exact named category filter"),
+      .describe("A specific style or modified product name, e.g. winter jacket. Use category for a whole class of items."),
+    category: z.string().trim().min(1).max(80).optional().describe("A whole class of products, e.g. Jackets, Hoodies or Boots."),
     salesChannel: z.string().trim().min(1).max(80).optional().describe("Exact named sales channel"),
     limit: z.number().int().min(1).max(100).optional().describe("Number of top groups requested"),
   };
@@ -68,9 +68,9 @@ For "top 10 products by revenue" set limit=10 and rankBy="netSalesCents". For un
 Use getReturns for counts of items that came back, getReturnRate for the percent of fulfilled units returned,
 and getRepeatCustomerRate for the share of customers who came back.
 "By week", "daily" and "per month" require interval. A date range alone does not.
-"Which jackets came back" means groupBy="product", product="jacket". "By category" is groupBy="category".
-Keep product modifiers, e.g. "winter jackets" needs product="winter jacket", groupBy="product".
-For apparel categories like hoodies or boots, use category="Hoodies" or "Boots". Return reasons need groupBy="reason".
+Use category for a whole class of items, even when ranking products. Use product for a particular style.
+"Which jackets came back" needs category="Jackets", groupBy="product". For winter jackets use product="winter jacket" instead.
+"By category" needs groupBy="category". Return reasons need groupBy="reason".
 Map "online store only" to salesChannel="Online Store". "jakets" means jackets.
 Use the merchant's product names or category and channel filters only when mentioned. Never invent a product ID.
 If the request cannot be expressed by one of these tools, give no figures.`;

@@ -80,8 +80,18 @@ export function selectFilters(rows: OrderLine[], input: ToolInput, question: str
 }
 
 // A request covering "this month" is one total unless the merchant asks for a breakdown.
-export function requestedInput(input: ToolInput, question: string): ToolInput {
+export function requestedInput(input: ToolInput, question: string, rows: OrderLine[] = []): ToolInput {
   const params = { ...input };
+  // A generic product noun can be a category even if some titles omit it.
+  // Match the entire phrase so "winter jacket" never expands to all jackets.
+  if (input.product) {
+    const noun = words(input.product).join(" ");
+    const category = rows.find(row => words(row.productCategory).join(" ") === noun)?.productCategory;
+    if (category && (!input.category || words(input.category).join(" ") === noun)) {
+      params.category = category;
+      delete params.product;
+    }
+  }
   if (!/\b(daily|weekly|monthly|trend|over time|(?:by|per|each|every|a)\s+(day|week|month))\b/i.test(question)) {
     delete params.interval;
   }

@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       } catch {
         return finish("The order file is missing or invalid. Check the configured CSV.");
       }
-      const input = requestedInput(call.input, question);
+      const input = requestedInput(call.input, question, orders);
       const selection = selectFilters(orders, input, question);
       if (!selection) return finish("I couldn't match that filter. Please use a product, category or channel in this store.");
       const report = buildReport(selection.rows, call.toolName, selection.query);

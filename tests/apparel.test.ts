@@ -87,6 +87,21 @@ test("The apparel report ranks all qualifying hoodies, with no extra rows", () =
   assert.deepEqual(report.rows.map(r => r.value), [3, 2, 1]);
 });
 
+test("a category includes styles whose titles omit the category name", () => {
+  const styles = rows.map(row => row.productTitle === "Swell Hoodie" ? { ...row, productTitle: "Swell" } : row);
+  const question = "Which hoodies sold best in August?";
+  const dates = { startDate: "2025-08-01", endDate: "2025-08-31" };
+  const args = requestedInput({ ...dates, product: "hoodie" }, question, styles);
+  assert.deepEqual(args, { ...dates, category: "Hoodies" });
+  assert.deepEqual(requestedInput({ ...dates, category: "Hoodies", product: "hoodie" }, question, styles), args);
+  const selection = selectFilters(styles, args, question);
+  assert.ok(selection);
+  const report = buildReport(selection.rows, "getProductSales", selection.query);
+  assert.deepEqual(report.rows.map(row => row.value), [3, 2, 1]);
+  const named = { ...dates, product: "field hoodie" };
+  assert.deepEqual(requestedInput(named, "Which Field Hoodies sold in August?", styles), named);
+});
+
 test("The apparel report uses the fulfilled boot cohort", () => {
   const report = expected("What is the recent return rate for boots?", "getReturnRate", { ...defaultRange, category: "Boots" });
   const [row] = report.rows;

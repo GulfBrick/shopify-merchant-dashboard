@@ -232,6 +232,25 @@ test("winter returns keep the product qualifier and do not send order rows to th
   }
 });
 
+test("generic product filters execute and stream as categories, while named styles stay narrow", async () => {
+  const previous = process.env;
+  process.env = { ...previous, ORDERS_SOURCE: "apparel", VERCEL_ENV: "preview" };
+  try {
+    const dates = { startDate: "2025-09-01", endDate: "2025-09-30", groupBy: "reason" };
+    calls = [{ name: "getReturns", input: { ...dates, product: "jacket" } }];
+    const events = await stream("Show return reasons for jackets in September");
+    const inputs = events.filter(e => e.type === "tool-input-available");
+    assert.equal(inputs.length, 1);
+    assert.deepEqual(inputs[0].input, { ...dates, category: "Jackets" });
+    const report = events.find(e => e.type === "tool-output-available")?.output as Report;
+    assert.equal(report.query.category, "Jackets");
+    assert.deepEqual(report.rows.map(r => r.value), [3, 1]);
+    assertNoReport(await stream("Show return reasons for winter jackets in September"));
+  } finally {
+    process.env = previous;
+  }
+});
+
 test("paid models fail closed", async () => {
   process.env.OPENROUTER_MODEL_ID = "provider/paid-model";
   try {
