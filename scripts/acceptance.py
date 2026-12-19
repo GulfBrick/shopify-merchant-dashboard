@@ -21,7 +21,7 @@ ALLOWED = {"startDate", "endDate", "salesChannel", "category", "categories", "pr
            "groupBy", "rankBy", "limit", "interval", "ordersPerBuyer"}
 
 
-def workbook_cases(path):
+def workbook_cases(path, selected):
     """Read the ID and question columns locally. Only send the selected questions."""
     result = {}
     with ZipFile(path) as book:
@@ -46,12 +46,12 @@ def workbook_cases(path):
             key, text = cells.get("A"), cells.get("B", "")
             if row.get("r") == "1" and (key, text) != ("Question ID", "Question Text"):
                 raise ValueError("Unexpected worksheet header")
-            if key not in CASES:
+            if key not in selected:
                 continue
             if key in result or not 1 <= len(text.strip()) <= 500 or SENSITIVE.search(text) or "\n" in text:
                 raise ValueError("Check the question column")
             result[key] = replace(CASES[key], question=text)
-    if result.keys() != CASES.keys():
+    if result.keys() != set(selected):
         raise ValueError("Missing question IDs")
     return result
 
@@ -138,12 +138,16 @@ def score(key, case, result):
     for event in events:
         if event.get("type") == "data-timing":
             timing = event["data"]
-            for k in ("modelMs", "reportMs", "serverMs"):
+            for k in ("modelMs", "reportMs", "serverMs", "toolReadyMs", "reportReadyMs"):
                 d = timing.get(k)
                 if isinstance(d, (int, float)) and math.isfinite(d) and 0 <= d < 120000:
                     row[k] = d
     if not all(k in row for k in ("modelMs", "reportMs", "serverMs")):
         errors.append("missing_timings")
+    elif outputs and not (row["modelMs"] <= row.get("toolReadyMs", -1)
+                          and row["toolReadyMs"] + row["reportMs"] <= row.get("reportReadyMs", -1) + 0.02
+                          and row["reportReadyMs"] <= row["serverMs"]):
+        errors.append("invalid_checkpoints")
     if any(e["type"] in ("error", "abort") for e in events):
         errors.append("stream_error")
     if not case.tool:
@@ -183,18 +187,22 @@ def score(key, case, result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workbook", type=Path, help="Use the exact 20 questions from a local course workbook")
+    parser.add_argument("--workbook", type=Path, help="Use the selected questions from a local course workbook")
     parser.add_argument("--only", nargs="+", choices=[*CASES, "jacket"], help="Rerun selected IDs")
     parser.add_argument("--include-jacket", action="store_true", help="Also capture the winter jacket chart")
     parser.add_argument("--local-port", type=int, choices=range(1024, 65536), metavar="PORT")
+    parser.add_argument("--base-url", default=PREVIEW, help="Public apparel preview origin")
     parser.add_argument("--out", type=Path, help="New output directory, defaults to live-results/<timestamp>")
     options = parser.parse_args()
-    cases = workbook_cases(options.workbook) if options.workbook else dict(CASES)
-    keys = options.only or list(CASES)
+    keys = options.only or ["AQ-01", "AQ-06", "AQ-12", "AQ-16", "AQ-18"]
+    selected = set(keys) - {"jacket"}
+    cases = workbook_cases(options.workbook, selected) if options.workbook else dict(CASES)
     if options.include_jacket:
         keys = ["jacket", *keys]
     cases["jacket"] = JACKET
-    origin = f"http://127.0.0.1:{options.local_port}" if options.local_port else PREVIEW
+    origin = f"http://127.0.0.1:{options.local_port}" if options.local_port else options.base_url.rstrip("/")
+    if options.workbook and origin != PREVIEW and not options.local_port:
+        parser.error("Only use the original workbook on the reviewed preview or a local server.")
     started = datetime.now(timezone.utc)
     folder = options.out or Path("live-results", started.strftime("%Y%m%dT%H%M%SZ"))
     folder.mkdir(parents=True, exist_ok=False)
@@ -220,12 +228,13 @@ def main():
             (folder / "results.json").write_text(json.dumps(log, indent=2) + "\n", encoding="utf-8")
             print(key, row.get("tool", "—"), row.get("display"), row.get("first_visible_ms"), "ms",
                   "model", row.get("modelMs"), "ms", "report", row.get("reportMs"), "ms",
+                  "handler", row.get("serverMs"), "ms", "browser", row.get("render_ms"), "ms",
                   ", ".join(row["errors"]) or "PASS", flush=True)
             if not result["submitted"] or any(code in row["errors"] for code in (
                     "provider_limit", "sensitive_marker", "unexpected_sensitive_marker")):
                 break
-    scored = [r for r in rows if r["id"] != "jacket"]
-    n = len(set(keys) - {"jacket"})
+    scored = rows
+    n = len(set(keys))
     for field in ("correct_call", "correct_answer", "rendered", "under_5s"):
         if n:
             print(field, sum(bool(r[field]) for r in scored), "/", n)

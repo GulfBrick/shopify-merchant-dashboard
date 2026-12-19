@@ -32,27 +32,47 @@ Timing starts at form submission and ends at the first visible, populated chart,
 
 ### Run the live checks
 
-From a clone with **Node.js 22 or 24, Python 3.10+, Python Playwright 1.48+ and Google Chrome** installed, run the following command. It starts a fresh signed-out browser against the [public apparel preview](https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app/). No local server or OpenRouter key is needed.
+From a clone with the project dependencies installed, run
 
 ```bash
 npm run check:live
 ```
 
-The default run uses [20 equivalent questions](scripts/acceptance_cases.py) with the same dates, filters and expected outcomes. To use the original wording, give the runner a local copy of Erik’s workbook. The workbook stays on your computer. Only the question text goes to the preview. Keep personal details out of that column.
+[The TypeScript checker](scripts/check-chat.ts) sends **five questions** to the [apparel preview](https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app/). It needs no local server, personal key or browser. It checks AQ-01, AQ-06, AQ-12, AQ-16 and AQ-18 against [the recorded dates, filters and values](docs/live-2.json). It also checks that the stream ends, the tool call and result match, the source is apparel and the expected chart type is selected. The original workbook stays private, so the default questions use equivalent wording.
+
+To specify the URL and dataset or rerun only the two slower examples, use
 
 ```bash
-npm run check:live -- --workbook "/path/to/acceptance.xlsx" --include-jacket
+npm run check:live -- --base-url https://shopify-merchant-dashboar-git-f5f285-danielswart-4443s-projects.vercel.app --source apparel --only AQ-06 jacket
 ```
 
-Use `--only AQ-03 AQ-17` for a subset. The optional jacket check captures a screenshot separately from the twenty scored questions. Set `PYTHON` to the path of your Python interpreter if automatic selection fails. The default run takes about two minutes and uses the shared free-model quota. Each question gets one attempt. The runner pauses between submissions to respect the firewall. It stops on a quota reset notice or if the page fails the public apparel check.
+The source flag selects the expected dataset for validation. It cannot switch the server’s order file. For the original sample on a local server, use `npm run check:live -- --base-url http://127.0.0.1:3000 --source sample`.
 
-The [browser driver](scripts/preview_browser.py) waits for actual chart marks, table cells, a populated metric card or a message. The [scorer](scripts/acceptance.py) checks the validated call, dates, filters, values, labels and visible result. It accepts the explicit product grouping and units-ordered ranking when they match the defaults. A correct refusal has zero tool calls and no chart. A run exits nonzero if any check fails or misses the time target. Sanitized JSON goes into a new folder under `live-results/`. Raw questions, streams and credentials stay out of the log.
+#### Measure a visible chart
 
-- `modelMs` measures the SDK request through receipt of the completed tool selection, including the upstream round trip.
-- `reportMs` measures loading the server CSV, validating filters and computing the result.
-- `serverMs` measures time from entering the handler through preparing the answer. It includes the two stages above. The stream carries these durations in a transient `data-timing` event.
-- `answer_received_ms` measures form submission to the browser observing the answer event. `render_ms` measures from that event to the first populated frame. They use the browser clock. The difference between browser and server times also includes routing, buffering and scheduling.
-- `first_visible_ms` excludes the loader and includes the expected no-data messages. `first_chart_ms` stays null for messages. Timing starts after the page has loaded and excludes pauses between questions.
+Add `--browser` for signed-out Chrome. This mode needs Python 3.10+, Python Playwright 1.48+ and Google Chrome. Set `PYTHON` to your interpreter path if needed. To use Erik’s exact wording, supply a local workbook. Only the selected question text is sent. The jacket question is separate.
+
+```bash
+npm run check:live -- --browser --workbook "/path/to/acceptance.xlsx" --only AQ-06 jacket
+```
+
+Each run saves a JSON log under `live-results/`. Each question gets one attempt and uses the shared free quota. The browser waits between questions to respect the firewall. Its five-second target starts at form submission and excludes the loader. A failed check or a slow browser result produces a nonzero exit code.
+
+#### Read the timing log
+
+| Field | What it measures |
+| --- | --- |
+| `toolReadyMs` | Time from handler entry until the SDK returns the tool call |
+| `reportReadyMs` | Time from handler entry until the server finishes the report |
+| `modelMs` | Time waiting for the model through the SDK, including the OpenRouter round trip |
+| `reportMs` | Time loading the CSV, checking filters and calculating the report |
+| `serverMs` | Total handler time through answer preparation, including both stages |
+| `roundTripMs` | HTTP mode only. Time to read the entire response stream |
+| `answer_received_ms` | Browser mode only. Submission to the answer event |
+| `render_ms` | Browser mode only. Answer event to the first visible populated frame |
+| `first_chart_ms` | Browser mode only. Submission to the first populated chart, table or card |
+
+The server sends elapsed times in a single transient `data-timing` event. The server and browser use separate clocks. The gap between browser receipt and server processing includes network travel, routing, buffering and scheduling.
 
 ### Preview data and access
 

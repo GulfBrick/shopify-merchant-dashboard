@@ -298,7 +298,10 @@ test("apparel questions retain the requested measure, dates and breakdown", asyn
       assert.deepEqual(report.rows.map(r => r.value), values, question);
       assert.deepEqual(report.query, input);
       const timing = timingData(events);
-      assert.deepEqual(Object.keys(timing).sort(), ["modelMs", "reportMs", "serverMs"]);
+      assert.deepEqual(Object.keys(timing).sort(), ["modelMs", "reportMs", "reportReadyMs", "serverMs", "toolReadyMs"]);
+      assert.ok(timing.modelMs <= timing.toolReadyMs);
+      assert.ok(timing.toolReadyMs + timing.reportMs <= timing.reportReadyMs + 0.02);
+      assert.ok(timing.reportReadyMs <= timing.serverMs);
       assert.ok(timing.serverMs + 0.01 >= timing.reportMs + timing.modelMs);
       assert.ok(timing.reportMs >= 0 && timing.modelMs >= 0);
     }
@@ -315,6 +318,8 @@ test("unsupported requests have no provider time or report time", async () => {
   const timing = timingData(events);
   assert.equal(timing.modelMs, 0);
   assert.equal(timing.reportMs, 0);
+  assert.equal(timing.toolReadyMs, null);
+  assert.equal(timing.reportReadyMs, null);
   assert.equal(requests.length, 0);
 });
 

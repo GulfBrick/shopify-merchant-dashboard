@@ -48,12 +48,14 @@ export async function POST(request: Request) {
       writer.write({ type: "start" });
       let modelMs = 0;
       let reportMs = 0;
+      let toolReadyMs: number | null = null;
+      let reportReadyMs: number | null = null;
+      const ms = (duration: number) => Math.round(duration * 100) / 100;
       const finish = (delta: string) => {
         const elapsed = performance.now() - started;
-        const ms = (duration: number) => Math.round(duration * 100) / 100;
-        // Durations only. No customer data, request text, or upstream diagnostics.
+        // Both checkpoints use the same monotonic origin as the handler total.
         writer.write({ type: "data-timing", transient: true, data: {
-          modelMs: ms(modelMs), reportMs: ms(reportMs), serverMs: ms(elapsed),
+          toolReadyMs, reportReadyMs, modelMs: ms(modelMs), reportMs: ms(reportMs), serverMs: ms(elapsed),
         } });
         writer.write({ type: "text-start", id: "answer" });
         writer.write({ type: "text-delta", id: "answer", delta });
@@ -93,7 +95,9 @@ export async function POST(request: Request) {
         },
       });
       const calls = await Promise.resolve(result.toolCalls).catch(() => null);
-      modelMs = performance.now() - modelStarted;
+      const modelEnded = performance.now();
+      modelMs = modelEnded - modelStarted;
+      if (calls?.length) toolReadyMs = ms(modelEnded - started);
       if (!calls || request.signal.aborted) {
         return finish(failure);
       }
@@ -119,7 +123,9 @@ export async function POST(request: Request) {
       if (selection.query.categories) input.categories = selection.query.categories;
       if (selection.query.salesChannel) input.salesChannel = selection.query.salesChannel;
       const report = buildReport(selection.rows, call.toolName, selection.query);
-      reportMs = performance.now() - reportStarted;
+      const reportEnded = performance.now();
+      reportMs = reportEnded - reportStarted;
+      reportReadyMs = ms(reportEnded - started);
       const toolCallId = crypto.randomUUID();
       writer.write({ type: "tool-input-available", toolName: call.toolName, toolCallId, input });
       writer.write({ type: "tool-output-available", toolCallId, output: { ...report, source } });
